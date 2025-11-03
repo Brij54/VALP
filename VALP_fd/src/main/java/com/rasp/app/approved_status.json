@@ -1,0 +1,24 @@
+{
+
+"approved_status": {
+
+  "purpose" : "POSSIBLE_VALUE",
+  "values" : {
+    "PENDING": {
+
+     "id":"PENDING", 
+      "name":"PENDING" 
+   },
+    "APPROVED": {
+
+     "id":"APPROVED", 
+      "name":"APPROVED" 
+   },
+    "REJECTED": {
+
+     "id":"REJECTED", 
+      "name":"REJECTED" 
+   }
+}
+}
+}

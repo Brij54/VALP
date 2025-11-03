@@ -1,0 +1,53 @@
+{
+
+"student": {
+
+  "cluster" : "rasp_db",
+  "ui" : false,
+  "api" : true,
+  "fields" : {
+    "id": {
+
+     "name" : "id",
+     "required" : "true",
+     "type" : "String"
+     },
+    "user_id": {
+
+     "name" : "user_id",
+     "required" : "true",
+     "foreign" : {
+      "resource" : "User" 
+      },
+     "type" : "String"
+     },
+    "name": {
+
+     "name" : "name",
+     "required" : "true",
+     "type" : "String"
+     },
+    "roll_no": {
+
+     "name" : "roll_no",
+     "required" : "true",
+     "type" : "String"
+     },
+    "batch": {
+
+     "name" : "batch",
+     "required" : "true",
+     "type" : "String"
+      },
+
+    "student_email" : {
+      "name" : "student_email",
+      "required" : "true",
+      "type" : "String"
+    }
+   
+  }
+ }
+
+}
+
