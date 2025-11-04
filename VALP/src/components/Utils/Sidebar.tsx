@@ -56,13 +56,7 @@ export default function Sidebar({
           </button>
 
           {/* Settings */}
-          <button 
-            className={`${styles.navItem}`} 
-            onClick={() => navigate('/settings')}
-          >
-            <span className={styles.navIcon}>⚙️</span>
-            <span className={`${activeSection === 'settings' ? styles.active : ''}`}>Settings</span>
-          </button>
+          
         </div>
       </div>
     </>

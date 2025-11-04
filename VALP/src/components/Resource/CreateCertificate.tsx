@@ -1,8 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import apiConfig from "../../config/apiConfig";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchForeignResource } from "../../apis/resources";
-import { fetchEnum } from "../../apis/enum";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import styles from "../Pages/Styles/CreateCertificate.module.css";
 
 export type resourceMetaData = {
@@ -18,105 +15,22 @@ const getCookie = (name: string): string | null => {
 };
 
 const CreateCertificate = () => {
-  const [resMetaData, setResMetaData] = useState<resourceMetaData[]>([]);
-  const [fields, setFields] = useState<any[]>([]);
-  const [dataToSave, setDataToSave] = useState<any>({});
+  const [dataToSave, setDataToSave] = useState<Record<string, any>>({});
   const [showToast, setShowToast] = useState<boolean>(false);
-  const [foreignKeyData, setForeignKeyData] = useState<Record<string, any[]>>(
-    {}
-  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [searchQueries, setSearchQueries] = useState<Record<string, string>>(
-    {}
-  );
-  const [enums, setEnums] = useState<Record<string, any[]>>({});
 
-  const regex = /^(g_|archived|extra_data)/;
   const apiUrl = "http://localhost:8082/api/certificate";
-  const metadataUrl = apiConfig.getResourceMetaDataUrl("Certificate");
+  const navigate = useNavigate();
 
-  const fetchedResources = useRef(new Set<string>());
-  const fetchedEnum = useRef(new Set<string>());
-  const queryClient = useQueryClient();
-
-  const fetchForeignData = async (
-    foreignResource: string,
-    fieldName: string,
-    foreignField: string
-  ) => {
-    try {
-      const data = await fetchForeignResource(foreignResource);
-      setForeignKeyData((prev) => ({
-        ...prev,
-        [foreignResource]: data,
-      }));
-    } catch (err) {
-      console.error(`Error fetching foreign data for ${fieldName}:`, err);
-    }
-  };
-
-  const fetchEnumData = async (enumName: string) => {
-    try {
-      const data = await fetchEnum(enumName);
-      setEnums((prev) => ({
-        ...prev,
-        [enumName]: data,
-      }));
-    } catch (err) {
-      console.error(`Error fetching enum data for ${enumName}:`, err);
-    }
-  };
-
-  const { data: metaData } = useQuery({
-    queryKey: ["resMetaData"],
-    queryFn: async () => {
-      const res = await fetch(metadataUrl, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (!res.ok)
-        throw new Error(`Failed to fetch metadata: ${res.statusText}`);
-
-      const data = await res.json();
-      setResMetaData(data);
-      setFields(data[0].fieldValues);
-
-      const foreignFields = data[0].fieldValues.filter(
-        (field: any) => field.foreign
-      );
-      for (const field of foreignFields) {
-        if (!fetchedResources.current.has(field.foreign)) {
-          fetchedResources.current.add(field.foreign);
-          queryClient.prefetchQuery({
-            queryKey: ["foreignData", field.foreign],
-            queryFn: () => fetchForeignResource(field.foreign),
-          });
-          await fetchForeignData(
-            field.foreign,
-            field.name,
-            field.foreign_field
-          );
-        }
+  // Default approve_status for Student screen
+  useEffect(() => {
+    setDataToSave((prev) => {
+      if (!prev || !prev.approve_status) {
+        return { ...prev, approve_status: "PENDING" };
       }
-
-      const enumFields = data[0].fieldValues.filter(
-        (field: any) => field.isEnum === true
-      );
-      for (const field of enumFields) {
-        if (!fetchedEnum.current.has(field.possible_value)) {
-          fetchedEnum.current.add(field.possible_value);
-          queryClient.prefetchQuery({
-            queryKey: ["enum", field.possible_value],
-            queryFn: () => fetchEnum(field.possible_value),
-          });
-          await fetchEnumData(field.possible_value);
-        }
-      }
-
-      return data;
-    },
-  });
+      return prev;
+    });
+  }, []);
 
   const handleCreate = async () => {
     const formData = new FormData();
@@ -124,35 +38,44 @@ const CreateCertificate = () => {
     const base64Encoded = btoa(jsonString);
     formData.append("resource", base64Encoded);
 
-    if (selectedFile !== null) {
+    if (selectedFile) {
       formData.append("file", selectedFile);
     }
 
     const accessToken = getCookie("access_token");
     if (!accessToken) {
-      throw new Error("Access token not found");
+      console.error("Access token not found");
+      return;
     }
 
+    // These can be adapted if you later wire actual student identity
     formData.append("appId", "hostel_management_system");
-    formData.append("dmsRole", "admin");
-    formData.append("user_id", "admin@rasp.com");
+    formData.append("dmsRole", "student");
+    formData.append("user_id", getCookie("user_id") || "student@rasp.com");
     formData.append("tags", "t1,t2, attend");
 
     try {
       const response = await fetch(apiUrl, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
+        headers: { Authorization: `Bearer ${accessToken}` },
         body: formData,
         credentials: "include",
       });
 
       if (response.ok) {
+        const submittedData = dataToSave; // capture current data
+
         setShowToast(true);
         setTimeout(() => setShowToast(false), 3000);
-        setDataToSave({});
+        setDataToSave({ approve_status: "PENDING" });
         setSelectedFile(null);
+
+        // 🔹 Navigate back to dashboard and pass submitted data
+        navigate("/page1", {
+          state: {
+            certificate: submittedData,
+          },
+        });
       } else {
         console.error("Upload failed:", await response.text());
       }
@@ -161,77 +84,46 @@ const CreateCertificate = () => {
     }
   };
 
-  const handleSearchChange = (fieldName: string, value: string) => {
-    setSearchQueries((prev) => ({ ...prev, [fieldName]: value }));
-  };
-
   return (
     <>
-    
       <div className={styles.formCard}>
         <h3 className={styles.sectionTitle}>Certificate Details</h3>
 
         <div className={styles.formGrid}>
-          {/* Roll Number */}
+          {/* Roll Number - text field */}
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>
               <span className={styles.required}>*</span> Roll Number
             </label>
-            {(() => {
-              const options = foreignKeyData["Student"] || [];
-              const filteredOptions = options.filter((option) =>
-                option["roll_no"]
-                  ?.toLowerCase()
-                  .includes((searchQueries["roll_no"] || "").toLowerCase())
-              );
-              return (
-                <div className="dropdown">
-                  <button
-                    className="btn btn-outline-secondary dropdown-toggle w-100"
-                    type="button"
-                    data-bs-toggle="dropdown"
-                  >
-                    {dataToSave["roll_no"]
-                      ? options.find(
-                          (item) => item["roll_no"] === dataToSave["roll_no"]
-                        )?.["roll_no"] || "Select"
-                      : `Select roll_no`}
-                  </button>
-                  <div className="dropdown-menu p-2 w-100">
-                    <input
-                      type="text"
-                      className="form-control mb-2"
-                      placeholder="Search roll_no"
-                      value={searchQueries["roll_no"] || ""}
-                      onChange={(e) =>
-                        handleSearchChange("roll_no", e.target.value)
-                      }
-                    />
-                    {filteredOptions.length > 0 ? (
-                      filteredOptions.map((option, i) => (
-                        <button
-                          key={i}
-                          className="dropdown-item"
-                          type="button"
-                          onClick={() =>
-                            setDataToSave({
-                              ...dataToSave,
-                              roll_no: option["roll_no"],
-                            })
-                          }
-                        >
-                          {option["roll_no"]}
-                        </button>
-                      ))
-                    ) : (
-                      <span className="dropdown-item text-muted">
-                        No options available
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
+            <input
+              className={styles.formControl}
+              placeholder="Enter roll number"
+              name="roll_no"
+              value={dataToSave["roll_no"] || ""}
+              onChange={(e) =>
+                setDataToSave({
+                  ...dataToSave,
+                  [e.target.name]: e.target.value,
+                })
+              }
+            />
+          </div>
+
+          {/* Batch */}
+          <div className={styles.formGroup}>
+            <label className={styles.formLabel}>Batch</label>
+            <input
+              className={styles.formControl}
+              placeholder="Enter batch"
+              name="batch"
+              value={dataToSave["batch"] || ""}
+              onChange={(e) =>
+                setDataToSave({
+                  ...dataToSave,
+                  [e.target.name]: e.target.value,
+                })
+              }
+            />
           </div>
 
           {/* Course Name */}
@@ -312,37 +204,29 @@ const CreateCertificate = () => {
             />
           </div>
 
-          {/* Approve Status */}
+          {/* Approve Status (read-only for Student) */}
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>Approve Status</label>
-            <select
-              name="approve_status"
+            <input
               className={styles.formControl}
-              value={dataToSave["approve_status"] || ""}
-              onChange={(e) =>
-                setDataToSave({
-                  ...dataToSave,
-                  [e.target.name]: e.target.value,
-                })
-              }
-            >
-              <option value="">Select status</option>
-              {Object.keys(enums).length !== 0 &&
-                enums["Approved_status"] !== undefined &&
-                enums["Approved_status"].map(
-                  (enumValue: any, index: number) => (
-                    <option key={index} value={enumValue}>
-                      {enumValue}
-                    </option>
-                  )
-                )}
-            </select>
+              value={dataToSave["approve_status"] || "PENDING"}
+              disabled
+              readOnly
+            />
           </div>
         </div>
 
         {/* Buttons */}
         <div className={styles.buttonRow}>
-          <button className={styles.secondaryBtn}>Save</button>
+          <button
+            className={styles.secondaryBtn}
+            onClick={(e) => {
+              e.preventDefault();
+              // optional: persist draft locally if needed
+            }}
+          >
+            Save
+          </button>
           <button className={styles.primaryBtn} onClick={handleCreate}>
             Submit
           </button>

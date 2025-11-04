@@ -872,4 +872,55 @@ hr, .border-line, .divider {
     height: auto;
     overflow: visible;
   }
+
+  .adminActions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2rem;
+  margin-top: 2.5rem;
+}
+
+/* Big action cards */
+.adminActionCard {
+  width: 250px;
+  height: 200px;
+  border-radius: 16px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  font-family: "Poppins", sans-serif;
+}
+
+.adminActionCard i {
+  font-size: 4rem; /* ✅ Big icons */
+  margin-bottom: 15px;
+}
+
+.adminActionCard span {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.primaryCard {
+  background: linear-gradient(135deg, #007bff, #0056b3);
+  color: white;
+}
+
+.secondaryCard {
+  background: linear-gradient(135deg, #28a745, #1c7430);
+  color: white;
+}
+
+.adminActionCard:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.25);
+}
+
 }
